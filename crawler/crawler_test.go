@@ -351,7 +351,7 @@ softwareType: standalone/other
 description:
   en:
     shortDescription: A test application
-    longDescription: An application used to check that the crawler validates and stores the file it has already downloaded. Its description and relative screenshot must survive validation without fetching a second copy of the manifest.
+    longDescription: An application used to check that the crawler validates and stores the file it has already downloaded. Its description and relative screenshot must survive validation without fetching a second copy of the file.
     features: [Crawling repositories]
     screenshots: [assets/screenshot.png]
 legal:
@@ -378,7 +378,7 @@ localisation:
 			viper.Set("SKIP_VITALITY", true)
 			t.Cleanup(viper.Reset)
 
-			var manifest string
+			var content string
 			var downloads, screenshots atomic.Int32
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				switch r.URL.Path {
@@ -393,7 +393,7 @@ localisation:
 						return
 					}
 					assert.Equal(t, "file-token", r.Header.Get("Authorization"))
-					_, _ = w.Write([]byte(manifest))
+					_, _ = w.Write([]byte(content))
 				case "/raw/main/assets/screenshot.png":
 					screenshots.Add(1)
 					w.WriteHeader(http.StatusOK)
@@ -403,7 +403,7 @@ localisation:
 				}
 			}))
 			t.Cleanup(server.Close)
-			manifest = strings.ReplaceAll(template, "REPOSITORY_URL", server.URL+"/org/repo")
+			content = strings.ReplaceAll(template, "REPOSITORY_URL", server.URL+"/org/repo")
 
 			var saved apiclient.Software
 			var patches int
@@ -446,7 +446,7 @@ localisation:
 			})
 
 			assert.EqualValues(t, 1, downloads.Load())
-			assert.Positive(t, screenshots.Load(), "relative screenshots must be checked beside the manifest")
+			assert.Positive(t, screenshots.Load(), "relative screenshots must be checked beside the publiccode.yml")
 			assert.Equal(t, before+1, metrics.GetCounterValue("repository_good_publiccodeyml", crawler.Index))
 			require.Equal(t, 1, patches)
 			assert.True(t, saved.Active)
@@ -454,7 +454,7 @@ localisation:
 
 			parser, err := publiccode.NewParser(publiccode.ParserConfig{DisableNetwork: true, DisableExternalChecks: true})
 			require.NoError(t, err)
-			original, err := parser.ParseStream(strings.NewReader(manifest))
+			original, err := parser.ParseStream(strings.NewReader(content))
 			require.NoError(t, err)
 			stored, err := parser.ParseStream(strings.NewReader(saved.PubliccodeYml))
 			require.NoError(t, err)
